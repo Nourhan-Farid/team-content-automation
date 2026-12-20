@@ -16,6 +16,9 @@ Processes human decisions on campaign ideas, including approval, rejection, and 
 ### 4. Content Validation – Human Approval Receiver
 Receives Telegram callbacks and routes human decisions to the appropriate review workflow.
 
+### 5. Content Validation – Error Handler
+Captures workflow execution failures and sends Telegram notifications with the workflow name, execution ID, and error details.
+
 ## Project Structure
 
 ```text
@@ -24,8 +27,14 @@ team-content-automation/
 │   ├── content-validation-correction.json
 │   ├── content-ideation.json
 │   ├── content-ideation-human-review.json
-│   └── content-validation-human-approval-receiver.json
+│   ├── content-validation-human-approval-receiver.json
+│   └── content-validation-error-handler.json
+│
 ├── documentation/
+│   ├── README.md
+│   ├── content-validation-correction.md
+│   └── content-ideation.md
+│
 └── README.md
 ```
 
