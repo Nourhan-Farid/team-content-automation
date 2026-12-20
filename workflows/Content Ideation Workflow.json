@@ -111,7 +111,7 @@
     },
     {
       "parameters": {
-        "chatId": "7106144993",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
         "text": "=\n{{\n(() => {\n  const targetAudience = typeof $json.target_audience === \"string\"\n    ? JSON.parse($json.target_audience)\n    : ($json.target_audience ?? []);\n\n  const references = typeof $json.references === \"string\"\n    ? JSON.parse($json.references)\n    : ($json.references ?? []);\n\n  return `📋 CAMPAIGN IDEA REVIEW\n\n🆔 ${$json.idea_id}\n📌 ${$json.campaign_title}\n\nType: ${$json.idea_type}\nFormat: ${$json.suggested_format}\n\n🎯 Target Audience:\n${targetAudience.join(\", \")}\n\n💡 Concept:\n${$json.campaign_concept}\n\n🔗 Trend Connection:\n${$json.trend_connection}\n\n🧠 Expertise Connection:\n${$json.expertise_connection}\n\n📝 Rationale:\n${$json.rationale}\n\n📚 References:\n${references.map(r =>\n  `${r.source_name}: ${r.source_url}\nUncertainty: ${r.uncertainty_level} — ${r.uncertainty_notes}`\n).join(\"\\n\\n\")}\n\nStatus: PENDING`;\n})()\n}}\n",
         "replyMarkup": "inlineKeyboard",
         "inlineKeyboard": {
