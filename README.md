@@ -58,6 +58,7 @@ Telegram is used to support human approval, rejection, and revision decisions.
 - Configure Telegram bot credentials and chat IDs.
 - Reconfigure workflow references and Data Table connections for your n8n environment.
 - Review environment-specific settings before activation.
+- Assign the Error Handler to relevant workflows in n8n.
 
 ## Important
 
