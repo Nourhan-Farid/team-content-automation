@@ -386,7 +386,7 @@
     },
     {
       "parameters": {
-        "chatId": "7106144993",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
         "text": "=⚠️ **Content Ideation Validation Failed**\n\nThe generated campaign ideas did not pass validation.\n\n**Validation Errors:**\n{{ JSON.stringify($json.validation_errors, null, 2) }}\n\nNo ideas were saved or sent for human review. Please check the input data and validation errors, then try again.",
         "additionalFields": {}
       },
