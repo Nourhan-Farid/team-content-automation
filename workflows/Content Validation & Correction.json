@@ -236,7 +236,7 @@
     },
     {
       "parameters": {
-        "chatId": "7106144993",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
         "text": "={{\n\"🔍 CONTENT REVIEW REQUEST\\n\\n\" +\n\"Content ID: \" + $('Prepare Human Review').first().json.content_id +\n\"\\n\\n📝 ORIGINAL CONTENT:\\n\" +\n$('Prepare Human Review').first().json.original_content +\n\"\\n\\n✨ AI SUGGESTION:\\n\" +\n$('Prepare Human Review').first().json.suggested_content +\n\"\\n\\n📊 AI SCORE: \" +\n$('Prepare Human Review').first().json.ai_score +\n\"\\n\\n📌 REVIEW STATUS: PENDING\\n\\n\" +\n\"Please review the suggested content.\"\n}}",
         "replyMarkup": "inlineKeyboard",
         "inlineKeyboard": {
