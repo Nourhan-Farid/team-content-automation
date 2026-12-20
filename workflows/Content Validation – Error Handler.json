@@ -14,7 +14,7 @@
     },
     {
       "parameters": {
-        "chatId": "7106144993",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
         "text": "={{   '🚨 WORKFLOW FAILURE\\n' +   'Workflow: ' + ($json.workflow?.name || 'Unknown') + '\\n' +   'Execution ID: ' + ($json.execution?.id || 'Unknown') + '\\n' +   'Error: ' + ($json.execution?.error?.message || 'Check n8n execution details.') }}",
         "additionalFields": {}
       },
