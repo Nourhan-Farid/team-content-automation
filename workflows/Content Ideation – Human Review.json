@@ -259,8 +259,8 @@
     },
     {
       "parameters": {
-        "chatId": "7106144993",
-        "text": "={{ `✏️ CAMPAIGN IDEA REVISION REQUEST\n\nIdea ID: ${$json.idea_id}\n\nPlease reply using this exact format:\n\nIDEA ID: ${$json.idea_id}\n\nNOTES:\nExplain what should be improved.\n\nREVISED IDEA:\nWrite your proposed revised campaign idea.` }}\n",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "{{ `✏️ CAMPAIGN IDEA REVISION REQUEST\n\nIdea ID: ${$json.idea_id}\n\nPlease reply using this exact format:\n\nIDEA ID: ${$json.idea_id}\n\nNOTES:\nExplain what should be improved.\n\nREVISED IDEA:\nWrite your proposed revised campaign idea.` }}\n",
         "additionalFields": {}
       },
       "type": "n8n-nodes-base.telegram",
@@ -315,8 +315,8 @@
     },
     {
       "parameters": {
-        "chatId": "7106144993",
-        "text": "={{ `🔄 REVISED CAMPAIGN IDEA — APPROVAL REQUIREDIdea ID: ${$json.idea_id}Original idea:${$json.campaign_concept}Reviewer notes:${$json.reviewer_notes}Proposed revision:${$json.revised_idea}Please review the proposed revision and choose:APPROVE or REJECT.` }}",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "{{ `🔄 REVISED CAMPAIGN IDEA — APPROVAL REQUIREDIdea ID: ${$json.idea_id}Original idea:${$json.campaign_concept}Reviewer notes:${$json.reviewer_notes}Proposed revision:${$json.revised_idea}Please review the proposed revision and choose:APPROVE or REJECT.` }}",
         "replyMarkup": "inlineKeyboard",
         "inlineKeyboard": {
           "rows": [
