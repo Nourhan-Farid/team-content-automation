@@ -1,0 +1,631 @@
+{
+  "name": "Content Validation – Human Approval Receiver",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "callback_query",
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -560,
+        384
+      ],
+      "id": "2266dddd-9072-4a0e-b424-2968868c6908",
+      "name": "Telegram Trigger",
+      "webhookId": "2682efd8-80e1-4a7b-a9d0-91ee89370347",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q68ewJ6wkgs5paP9",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d833c670-e342-47f8-a578-bd7a9359f690",
+              "leftValue": "={{ $json.callback_query.data }}",
+              "rightValue": "approve_",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -112,
+        480
+      ],
+      "id": "d2a7b259-751f-4b58-a912-bc0d61cfef39",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1086205-346a-44d6-88b3-38c16e7c0f9f",
+              "name": "content_id",
+              "value": "={{ $json.callback_query.data.split('_')[1] }}",
+              "type": "string"
+            },
+            {
+              "id": "a8b9bad5-5e57-4cea-8395-0b29e958d906",
+              "name": "human_decision",
+              "value": "REJECTED",
+              "type": "string"
+            },
+            {
+              "id": "ae62d342-215d-4f9d-b907-fa1462ac2adc",
+              "name": "final_status",
+              "value": "REJECTED",
+              "type": "string"
+            },
+            {
+              "id": "18b10ccc-9018-4364-9186-375cd4bde73d",
+              "name": "reviewed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "3aaf9146-fae0-438a-9817-0c478071abe6",
+              "name": "review_status",
+              "value": "REJECTED",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        112,
+        576
+      ],
+      "id": "e93b754b-b9b0-4d82-ad4d-1d73ea09911e",
+      "name": "Prepare Rejection"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1086205-346a-44d6-88b3-38c16e7c0f9f",
+              "name": "content_id",
+              "value": "={{ $json.callback_query.data.split('_')[1] }}",
+              "type": "string"
+            },
+            {
+              "id": "a8b9bad5-5e57-4cea-8395-0b29e958d906",
+              "name": "human_decision",
+              "value": "APPROVED",
+              "type": "string"
+            },
+            {
+              "id": "ae62d342-215d-4f9d-b907-fa1462ac2adc",
+              "name": "final_status",
+              "value": "APPROVED",
+              "type": "string"
+            },
+            {
+              "id": "18b10ccc-9018-4364-9186-375cd4bde73d",
+              "name": "reviewed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "2e919767-27d1-47a9-b7ce-353f51c19ef6",
+              "name": "review_status",
+              "value": "APPROVED",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        112,
+        384
+      ],
+      "id": "085324ec-7e7c-4b6f-ad5f-38220b849e17",
+      "name": "Prepare Approval"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "xOsI6YAmdyTB3wt3",
+          "mode": "list",
+          "cachedResultName": "Content Reviews",
+          "cachedResultUrl": "/projects/rgwfgRRdCWv7rhyD/datatables/xOsI6YAmdyTB3wt3"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "content_id",
+              "keyValue": "={{ $json.content_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "reviewed_at": "={{ $json.reviewed_at }}",
+            "human_decision": "APPROVED",
+            "final_status": "APPROVED",
+            "review_status": "APPROVED",
+            "content_id": "={{ $json.callback_query.data.replace('approve_', '') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "content_id",
+              "displayName": "content_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "original_content",
+              "displayName": "original_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "suggested_content",
+              "displayName": "suggested_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ai_score",
+              "displayName": "ai_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "human_decision",
+              "displayName": "human_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "final_status",
+              "displayName": "final_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "correction_attempt",
+              "displayName": "correction_attempt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        336,
+        384
+      ],
+      "id": "7498756b-0ec9-44fd-8d25-f9c121a92b1e",
+      "name": "Approval Update"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "xOsI6YAmdyTB3wt3",
+          "mode": "list",
+          "cachedResultName": "Content Reviews",
+          "cachedResultUrl": "/projects/rgwfgRRdCWv7rhyD/datatables/xOsI6YAmdyTB3wt3"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "content_id",
+              "keyValue": "={{ $json.content_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "review_status": "REJECTED",
+            "final_status": "REJECTED",
+            "reviewed_at": "={{ $json.reviewed_at }}",
+            "human_decision": "REJECTED",
+            "content_id": "={{ $json.callback_query.data.replace('reject_', '') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "content_id",
+              "displayName": "content_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "original_content",
+              "displayName": "original_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "suggested_content",
+              "displayName": "suggested_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ai_score",
+              "displayName": "ai_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "human_decision",
+              "displayName": "human_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "final_status",
+              "displayName": "final_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "correction_attempt",
+              "displayName": "correction_attempt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        336,
+        576
+      ],
+      "id": "978b4e1c-ffe2-40a0-b8a3-2f4a8dfab047",
+      "name": "Rejection Update"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d833c670-e342-47f8-a578-bd7a9359f690",
+              "leftValue": "={{ $json.callback_query.data }}",
+              "rightValue": "ideation_",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            },
+            {
+              "id": "e7cd2b10-a804-4d92-818f-25dd435dd273",
+              "leftValue": "={{ $json.message?.text ?? \"\" }}",
+              "rightValue": "IDEA ID:",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -336,
+        384
+      ],
+      "id": "563f96a1-7ba0-487f-b901-1a6d42df1fe9",
+      "name": "Route Review Type"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "57xWM2mlCDJiIxrC",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/57xWM2mlCDJiIxrC",
+          "cachedResultName": "Content Ideation – Human Review"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        112,
+        192
+      ],
+      "id": "6b89d933-bb5b-4c68-b040-924d507172d8",
+      "name": "Call 'Content Ideation – Human Review'"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Add a new field called 'myNewField' to the JSON of the item\n\nconst data = $json;\n\nconst callbackData = data.callback_query?.data ?? \"\";\nconst messageText =\n  data.message?.text ??\n  data.text ??\n  \"\";\n\nlet idea_id;\nlet decision;\nlet reviewer_notes = null;\nlet revised_idea = null;\n\nif (callbackData) {\n  const match = callbackData.match(\n    /^ideation_(approve|revise|reject)_(.+)$/\n  );\n\n  if (!match) {\n    throw new Error(\"Invalid ideation callback.\");\n  }\n\n  decision = match[1].toUpperCase();\n  idea_id = match[2];\n} else if (messageText) {\n  const idMatch = messageText.match(\n    /^\\s*IDEA ID:\\s*(\\S+)/im\n  );\n\n  const notesMatch = messageText.match(\n    /NOTES:\\s*([\\s\\S]*?)(?=\\n\\s*REVISED IDEA:|$)/i\n  );\n\n  const revisedMatch = messageText.match(\n    /REVISED IDEA:\\s*([\\s\\S]*)$/i\n  );\n\n  if (!idMatch || !notesMatch || !revisedMatch) {\n    throw new Error(\"Invalid revision reply format.\");\n  }\n\n  idea_id = idMatch[1];\n  reviewer_notes = notesMatch[1].trim();\n  revised_idea = revisedMatch[1].trim();\n  decision = \"SUBMIT_REVISION\";\n}\n\nif (!idea_id) {\n  throw new Error(\"Could not extract idea_id.\");\n}\n\nreturn {\n  json: {\n    idea_id,\n    decision,\n    reviewer_notes,\n    revised_idea\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        192
+      ],
+      "id": "ccbd2ec5-5964-4fee-9f9d-2fd68492e27d",
+      "name": "Prepare Ideation Review Input"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Route Review Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Prepare Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Approval": {
+      "main": [
+        [
+          {
+            "node": "Approval Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Rejection": {
+      "main": [
+        [
+          {
+            "node": "Rejection Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Review Type": {
+      "main": [
+        [
+          {
+            "node": "Prepare Ideation Review Input",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Content Ideation – Human Review'": {
+      "main": [
+        []
+      ]
+    },
+    "Prepare Ideation Review Input": {
+      "main": [
+        [
+          {
+            "node": "Call 'Content Ideation – Human Review'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "68eb0be3-5e05-4146-af73-8ef93455ef52",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "686f4fd4c1f5a951d5d86d9c8dba3d6013fd3cff448dfed6400ca7f8cc2f5e6e"
+  },
+  "nodeGroups": [],
+  "id": "OGcnWt1s9QgWDFBI",
+  "tags": []
+}

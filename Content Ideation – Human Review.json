@@ -1,0 +1,779 @@
+{
+  "name": "Content Ideation – Human Review",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        384
+      ],
+      "id": "8c8e6290-8faa-4a11-933c-66e2452b1fbf",
+      "name": "Receive Ideation Review Decision"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst data = $input.first().json;\n\nconst callbackData =\n  data.callback_data ??\n  data.callback_query?.data ??\n  \"\";\n\nconst messageText =\n  data.text ??\n  data.message?.text ??\n  data.edited_message?.text ??\n  \"\";\n\nlet idea_id = data.idea_id;\nlet decision = data.decision;\nlet reviewer_notes = data.reviewer_notes ?? null;\nlet revised_idea = data.revised_idea ?? null;\nlet review_status;\n\n// CASE 1: Telegram button callback\nif (callbackData) {\n  const match = callbackData.match(\n    /^ideation_(approve|revise|reject)_(.+)$/\n  );\n\n  if (!match) {\n    throw new Error(\"Invalid ideation callback data.\");\n  }\n\n  decision = match[1].toUpperCase();\n  idea_id = match[2];\n\n  review_status =\n    decision === \"APPROVE\"\n      ? \"APPROVED\"\n      : decision === \"REJECT\"\n        ? \"REJECTED\"\n        : \"REVISION_REQUESTED\";\n}\n\n// CASE 2: Reviewer submits a written revision\nelse if (messageText) {\n  const idMatch = messageText.match(\n    /^\\s*IDEA ID:\\s*(\\S+)/im\n  );\n\n  const notesMatch = messageText.match(\n    /NOTES:\\s*([\\s\\S]*?)(?=\\n\\s*REVISED IDEA:|$)/i\n  );\n\n  const revisedMatch = messageText.match(\n    /REVISED IDEA:\\s*([\\s\\S]*)$/i\n  );\n\n  if (!idMatch || !notesMatch || !revisedMatch) {\n    throw new Error(\"Invalid revision reply format.\");\n  }\n\n  idea_id = idMatch[1];\n  reviewer_notes = notesMatch[1].trim();\n  revised_idea = revisedMatch[1].trim();\n\n  if (!reviewer_notes || !revised_idea) {\n    throw new Error(\n      \"Both NOTES and REVISED IDEA must contain text.\"\n    );\n  }\n\n  decision = \"SUBMIT_REVISION\";\n  review_status = \"REVISION_SUBMITTED\";\n}\n\n// CASE 3: Normalized input\nelse {\n  if (!idea_id) {\n    throw new Error(\"Missing idea_id.\");\n  }\n\n  decision = String(decision ?? \"\").toUpperCase();\n\n  if (decision === \"SUBMIT_REVISION\") {\n    if (!reviewer_notes || !revised_idea) {\n      throw new Error(\n        \"Both reviewer_notes and revised_idea are required.\"\n      );\n    }\n\n    review_status = \"REVISION_SUBMITTED\";\n  } else if ([\"APPROVE\", \"REVISE\", \"REJECT\"].includes(decision)) {\n    review_status =\n      decision === \"APPROVE\"\n        ? \"APPROVED\"\n        : decision === \"REJECT\"\n          ? \"REJECTED\"\n          : \"REVISION_REQUESTED\";\n  } else {\n    throw new Error(\"Invalid or missing review decision.\");\n  }\n}\n\nif (!idea_id) {\n  throw new Error(\"Missing idea_id.\");\n}\n\nreturn [{\n  json: {\n    idea_id,\n    decision,\n    reviewer_notes,\n    revised_idea,\n    campaign_concept:\n      decision === \"APPROVE\" && revised_idea\n        ? revised_idea\n        : undefined,\n    reviewed_at: new Date().toISOString(),\n    review_status\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        384
+      ],
+      "id": "ee242c04-5934-4f7a-a58e-82afa94ba69b",
+      "name": "Process Ideation Decision"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "i8RqLN86CmcIfkzG",
+          "mode": "list",
+          "cachedResultName": "Campaign Ideas",
+          "cachedResultUrl": "/projects/rgwfgRRdCWv7rhyD/datatables/i8RqLN86CmcIfkzG"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "idea_id",
+              "keyValue": "={{ $json.idea_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "idea_id": "={{ $json.idea_id }}",
+            "review_status": "={{ $json.review_status }}",
+            "reviewer_notes": "={{ $json.reviewer_notes ?? null }}",
+            "revised_idea": "={{ $json.revised_idea ?? null }}",
+            "reviewed_at": "={{ $json.reviewed_at ?? null }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "idea_id",
+              "displayName": "idea_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "campaign_title",
+              "displayName": "campaign_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "idea_type",
+              "displayName": "idea_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "campaign_concept",
+              "displayName": "campaign_concept",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "target_audience",
+              "displayName": "target_audience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "trend_connection",
+              "displayName": "trend_connection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "expertise_connection",
+              "displayName": "expertise_connection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "rationale",
+              "displayName": "rationale",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "references",
+              "displayName": "references",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "suggested_format",
+              "displayName": "suggested_format",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "revised_idea",
+              "displayName": "revised_idea",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "original_campaign_concept",
+              "displayName": "original_campaign_concept",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        480
+      ],
+      "id": "81abe3de-6eb3-4881-a6ea-8ee520ccff5a",
+      "name": "Update Campaign Ideas"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "5ee96384-9d41-44df-832b-765e698f2800",
+              "leftValue": "={{ $json.review_status }}",
+              "rightValue": "REVISION_REQUESTED",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1344,
+        384
+      ],
+      "id": "ab606614-4e75-4c1e-adbe-2415ec14a469",
+      "name": "Check Revision Request"
+    },
+    {
+      "parameters": {
+        "chatId": "7106144993",
+        "text": "={{ `✏️ CAMPAIGN IDEA REVISION REQUEST\n\nIdea ID: ${$json.idea_id}\n\nPlease reply using this exact format:\n\nIDEA ID: ${$json.idea_id}\n\nNOTES:\nExplain what should be improved.\n\nREVISED IDEA:\nWrite your proposed revised campaign idea.` }}\n",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1568,
+        288
+      ],
+      "id": "c84ce4e2-750a-4dfe-985f-67b610aaaec2",
+      "name": "Ask Reviewer for Revision",
+      "webhookId": "f7e36bf4-a429-4dea-ba7d-4e8dd29d818d",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q68ewJ6wkgs5paP9",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7f71d9d1-a0dd-4188-a0a2-16d20aee9b7d",
+              "leftValue": "={{ $json.review_status }}",
+              "rightValue": "REVISION_SUBMITTED",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1568,
+        480
+      ],
+      "id": "45eebf17-f55c-42c3-9d4b-ca10e572c009",
+      "name": "Check Revision Submitted"
+    },
+    {
+      "parameters": {
+        "chatId": "7106144993",
+        "text": "={{ `🔄 REVISED CAMPAIGN IDEA — APPROVAL REQUIREDIdea ID: ${$json.idea_id}Original idea:${$json.campaign_concept}Reviewer notes:${$json.reviewer_notes}Proposed revision:${$json.revised_idea}Please review the proposed revision and choose:APPROVE or REJECT.` }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Approve Revision",
+                    "additionalFields": {
+                      "callback_data": "=ideation_approve_{{ $json.idea_id }}"
+                    }
+                  },
+                  {
+                    "text": "Reject Revision",
+                    "additionalFields": {
+                      "callback_data": "=ideation_reject_{{ $json.idea_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        480
+      ],
+      "id": "00f14958-aaa5-40d9-93ee-234b43e808f3",
+      "name": "Send Revised Idea for Approval",
+      "webhookId": "1a8f9e53-d7c4-4b07-a817-2a4e906f4f86",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q68ewJ6wkgs5paP9",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e8495597-487b-498c-88c9-4aac8550d8c1",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "APPROVE",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "635c982f-3828-4101-8bb2-f5bab50b53b1",
+              "leftValue": "={{ $json.revised_idea }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        896,
+        384
+      ],
+      "id": "fb6f9745-7abe-42a6-83b8-dff6d82de31a",
+      "name": "Check Approved Revision"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "i8RqLN86CmcIfkzG",
+          "mode": "list",
+          "cachedResultName": "Campaign Ideas",
+          "cachedResultUrl": "/projects/rgwfgRRdCWv7rhyD/datatables/i8RqLN86CmcIfkzG"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "idea_id",
+              "keyValue": "={{ $json.idea_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "idea_id": "={{ $json.idea_id }}",
+            "review_status": "={{ $json.review_status }}",
+            "reviewer_notes": "={{ $json.reviewer_notes ?? null }}",
+            "revised_idea": "={{ $json.revised_idea ?? null }}",
+            "reviewed_at": "={{ $json.reviewed_at ?? null }}",
+            "campaign_concept": "={{ $json.revised_idea }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "idea_id",
+              "displayName": "idea_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "campaign_title",
+              "displayName": "campaign_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "idea_type",
+              "displayName": "idea_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "campaign_concept",
+              "displayName": "campaign_concept",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "target_audience",
+              "displayName": "target_audience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "trend_connection",
+              "displayName": "trend_connection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "expertise_connection",
+              "displayName": "expertise_connection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "rationale",
+              "displayName": "rationale",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "references",
+              "displayName": "references",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "suggested_format",
+              "displayName": "suggested_format",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "revised_idea",
+              "displayName": "revised_idea",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "original_campaign_concept",
+              "displayName": "original_campaign_concept",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        288
+      ],
+      "id": "32bff484-ce2d-42ac-98f7-dd296c0d667b",
+      "name": "Update Approved Revision"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "i8RqLN86CmcIfkzG",
+          "mode": "list",
+          "cachedResultName": "Campaign Ideas",
+          "cachedResultUrl": "/projects/rgwfgRRdCWv7rhyD/datatables/i8RqLN86CmcIfkzG"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "idea_id",
+              "keyValue": "={{ $json.idea_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        384
+      ],
+      "id": "bd82a6ef-35fc-4231-b75b-db520009c9fa",
+      "name": "Get Existing Campaign Idea"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nconst stored = $input.first().json;\nconst decision = $(\"Process Ideation Decision\").first().json;\n\nconst revisedIdea =\n  decision.revised_idea ?? stored.revised_idea ?? null;\n\nconst reviewerNotes =\n  decision.reviewer_notes ?? stored.reviewer_notes ?? null;\n\nreturn [{\n  json: {\n    ...stored,\n    ...decision,\n    revised_idea: revisedIdea,\n    reviewer_notes: reviewerNotes,\n    campaign_concept:\n      decision.decision === \"APPROVE\" && revisedIdea\n        ? revisedIdea\n        : stored.campaign_concept\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        384
+      ],
+      "id": "8ad703b2-2859-498f-b378-72a58edbd0e7",
+      "name": "Combine Stored Idea and Review Decision"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Receive Ideation Review Decision": {
+      "main": [
+        [
+          {
+            "node": "Process Ideation Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Ideation Decision": {
+      "main": [
+        [
+          {
+            "node": "Get Existing Campaign Idea",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Revision Request": {
+      "main": [
+        [
+          {
+            "node": "Ask Reviewer for Revision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Revision Submitted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Campaign Ideas": {
+      "main": [
+        [
+          {
+            "node": "Check Revision Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Revision Submitted": {
+      "main": [
+        [
+          {
+            "node": "Send Revised Idea for Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Approved Revision": {
+      "main": [
+        [
+          {
+            "node": "Update Approved Revision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Campaign Ideas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Approved Revision": {
+      "main": [
+        [
+          {
+            "node": "Check Revision Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Revised Idea for Approval": {
+      "main": [
+        []
+      ]
+    },
+    "Get Existing Campaign Idea": {
+      "main": [
+        [
+          {
+            "node": "Combine Stored Idea and Review Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Stored Idea and Review Decision": {
+      "main": [
+        [
+          {
+            "node": "Check Approved Revision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "e7c94e26-cce0-4ec7-9678-6f4474f31f4c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "686f4fd4c1f5a951d5d86d9c8dba3d6013fd3cff448dfed6400ca7f8cc2f5e6e"
+  },
+  "nodeGroups": [],
+  "id": "57xWM2mlCDJiIxrC",
+  "tags": []
+}

@@ -1,0 +1,2102 @@
+{
+  "name": "Content Validation & Correction",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1040,
+        -128
+      ],
+      "id": "54dcad66-61e9-4e02-924c-cb4bf27e3ba8",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "1f664d1f-87a3-4f96-8cc5-df0b0142ec56",
+              "leftValue": "={{ $json.generated_content }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "37db95a4-46b9-425d-8a0b-0ac585bc5a52",
+              "leftValue": "={{ $json.user_preferences.tone }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -368,
+        -208
+      ],
+      "id": "5bd72e7e-b514-4761-8ab4-6f5edaa8c506",
+      "name": "Automated Validation"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0814f7ef-7852-4ea9-ad4c-b6279a30c217",
+              "name": "validation_status",
+              "value": "PASS",
+              "type": "string"
+            },
+            {
+              "id": "843e696d-76f8-4941-ba7f-ce6099cc6c0c",
+              "name": "validation_notes",
+              "value": "All required fields are present",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -144,
+        -304
+      ],
+      "id": "e23e3111-e635-4393-962e-fba33036b048",
+      "name": "Validation PASS"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c6317b79-18e8-4246-afdb-044c3547f8b1",
+              "name": "validation_status",
+              "value": "FAIL",
+              "type": "string"
+            },
+            {
+              "id": "5e0b2457-0a31-4e8f-b6da-16468dca196d",
+              "name": "validation_notes",
+              "value": "Missing generated content or tone preference",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -144,
+        -16
+      ],
+      "id": "02a2d020-fcf8-4549-8235-b7d304e8fa76",
+      "name": "Validation FAIL"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        80,
+        256
+      ],
+      "id": "581ce9af-7c52-4a63-ad9b-c5f1f5fc3ecd",
+      "name": "When chat message received",
+      "webhookId": "d232e238-84e8-41ac-8ddb-9d0177cb42dc"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        384,
+        288
+      ],
+      "id": "ba615a6a-fcfa-4440-9bef-193b0829a29a",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "4LVFBsGE7B6hZIoJ",
+          "name": "n8n-validation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\n{{\n\"Review the following content using the actual input data:\\n\" +\nJSON.stringify($json, null, 2) +\n\n\"\\n\\nEvaluate the generated_content against the supplied user_preferences and reference_facts. \" +\n\"All evaluation must be dynamic. Do not assume fixed content, preferences, or facts.\\n\\n\" +\n\n\"1. QUALITY SCORE\\n\" +\n\"Return an integer from 0 to 100.\\n\" +\n\"Evaluate tone, language, style, factual accuracy, completeness, clarity, and campaign objectives.\\n\" +\n\"Do not reward persuasive wording if the content contains inaccuracies.\\n\\n\" +\n\n\"2. RISK SEVERITY\\n\" +\n\"Return exactly one: LOW, MEDIUM, HIGH, CRITICAL.\\n\" +\n\"Assess the potential consequences of publishing the identified issues.\\n\\n\" +\n\n\"3. DIAGNOSIS CONFIDENCE\\n\" +\n\"Return an integer from 0 to 100 representing confidence in your findings.\\n\" +\n\"This is an informational field only. Do not use it as an independent routing condition.\\n\\n\" +\n\n\"4. CRITICAL ISSUE\\n\" +\n\"Return true if a critical publication issue exists; otherwise false.\\n\\n\" +\n\n\"5. ISSUE DIAGNOSIS\\n\" +\n\"For every identified issue, provide its description, responsible stage, suggested fix, and severity.\\n\" +\n\"If there are no issues, return an empty array.\\n\\n\" +\n\n\"6. ROUTING LOGIC\\n\" +\n\"Follow these exact rules:\\n\" +\n\"- If critical_issue is true OR risk_severity is CRITICAL, identify a critical issue. The workflow will attempt correction and block publication if the critical correction limit is reached.\\n\" +\n\"- Otherwise, if risk_severity is HIGH OR quality_score is below 85, identify the content as requiring correction. The workflow will attempt correction and send it for human review if the correction limit is reached.\\n\" +\n\"- Otherwise, if quality_score is 85 or higher and risk_severity is LOW or MEDIUM, recommend PROCEED for automatic approval.\\n\" +\n\"- Do not introduce additional routing conditions or thresholds.\\n\\n\" +\n\n\"7. OUTPUT FORMAT\\n\" +\n\"Return valid JSON only. Do not use Markdown code fences or explanations outside JSON.\\n\" +\n\"Return all the following fields:\\n\" +\n\"{\\n\" +\n\"  \\\"status\\\": \\\"PASS or FAIL\\\",\\n\" +\n\"  \\\"score\\\": 0,\\n\" +\n\"  \\\"issues\\\": [],\\n\" +\n\"  \\\"corrected_content\\\": \\\"\\\",\\n\" +\n\"  \\\"needs_human_review\\\": false,\\n\" +\n\"  \\\"reviewer_notes\\\": \\\"\\\",\\n\" +\n\"  \\\"quality_score\\\": 0,\\n\" +\n\"  \\\"risk_severity\\\": \\\"LOW\\\",\\n\" +\n\"  \\\"diagnosis_confidence\\\": 0,\\n\" +\n\"  \\\"critical_issue\\\": false,\\n\" +\n\"  \\\"validation_decision\\\": \\\"PROCEED, RETRY, HUMAN_REVIEW, or BLOCK_PUBLICATION\\\",\\n\" +\n\"  \\\"diagnosis_notes\\\": \\\"\\\"\\n\" +\n\"}\\n\\n\" +\n\n\"Keep score equal to quality_score. \" +\n\"Use the routing rules above when selecting validation_decision. \" +\n\"Set needs_human_review to true only when the non-critical correction path has reached its limit. \" +\n\"Provide corrected_content when a correction is needed; otherwise return an empty string.\"\n}}\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        304,
+        64
+      ],
+      "id": "533a4ed4-7858-4e65-9b52-4c617fab82d3",
+      "name": "AI Content Reviewer"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\n\n\n\n\nconst results = [];\n\nconst originalData = $('Validation PASS').first().json;\n\nconst sourceData = $('Prepare Content for Re-Review').isExecuted\n  ? $('Prepare Content for Re-Review').last().json\n  : originalData;\n\nfor (const item of $input.all()) {\n  const aiText = item.json.text;\n\n  let review;\n\n  try {\n    const cleanedText = aiText\n      .replace(/```json/gi, \"\")\n      .replace(/```/g, \"\")\n      .trim();\n\n    review = JSON.parse(cleanedText);\n  } catch (error) {\n    throw new Error(\n      \"AI response is not valid JSON: \" + error.message\n    );\n  }\n\n  // Validate required decision fields\n  const validRisks = [\"LOW\", \"MEDIUM\", \"HIGH\", \"CRITICAL\"];\n  const validDecisions = [\n    \"PROCEED\",\n    \"HUMAN_REVIEW\",\n    \"RETRY\",\n    \"BLOCK_PUBLICATION\"\n  ];\n\n  if (!Number.isFinite(review.quality_score) ||\n      review.quality_score < 0 ||\n      review.quality_score > 100) {\n    throw new Error(\"Invalid quality_score\");\n  }\n\n  if (!validRisks.includes(review.risk_severity)) {\n    throw new Error(\"Invalid risk_severity\");\n  }\n\n  if (!Number.isFinite(review.diagnosis_confidence) ||\n      review.diagnosis_confidence < 0 ||\n      review.diagnosis_confidence > 100) {\n    throw new Error(\"Invalid diagnosis_confidence\");\n  }\n\n  if (typeof review.critical_issue !== \"boolean\") {\n    throw new Error(\"Invalid critical_issue\");\n  }\n\n  if (!validDecisions.includes(review.validation_decision)) {\n    throw new Error(\"Invalid validation_decision\");\n  }\n\n  results.push({\n    \n    json: {\n      ...sourceData,\n // Preserve original content information\ncontent_id: sourceData.content_id || originalData.content_id,\n\noriginal_content: originalData.generated_content,\n\ngenerated_content: sourceData.generated_content,\n\ncorrection_attempt: Number(sourceData.correction_attempt ?? 0),\n     \n    \n      // Existing AI review fields\n      status: review.status,\n      score: review.score,\n      issues: review.issues,\n      corrected_content: review.corrected_content,\n      needs_human_review: review.needs_human_review,\n      reviewer_notes: review.reviewer_notes,\n\n      // Validation decision fields\n      quality_score: review.quality_score,\n      risk_severity: review.risk_severity,\n      diagnosis_confidence: review.diagnosis_confidence,\n      critical_issue: review.critical_issue,\n      validation_decision: review.validation_decision,\n      diagnosis_notes: review.diagnosis_notes\n    }\n  });\n  \n}\n\nreturn results;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        -16
+      ],
+      "id": "99ac71a1-7879-49ed-b2d0-d989d65f1c63",
+      "name": "Parse AI Review"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "21f12d6c-067f-4c69-8f67-0650273c6f53",
+              "name": "content_id",
+              "value": "={{ $json.content_id }}",
+              "type": "string"
+            },
+            {
+              "id": "52ce4bc8-b69f-4fdd-9615-b1fd101062d9",
+              "name": "original_content",
+              "value": "={{ $json.original_content }}",
+              "type": "string"
+            },
+            {
+              "id": "9793b56e-e2e2-4f88-b7ac-6e97fa267a03",
+              "name": "suggested_content",
+              "value": "={{ $json.generated_content }}",
+              "type": "string"
+            },
+            {
+              "id": "a4d970ca-1d04-4ce4-935d-b4edf4086c5c",
+              "name": "review_status",
+              "value": "PENDING",
+              "type": "string"
+            },
+            {
+              "id": "05e298cf-2b11-48b7-ad10-f9b23ac2de40",
+              "name": "reviewer_notes",
+              "value": "={{ $json.reviewer_notes }}",
+              "type": "string"
+            },
+            {
+              "id": "5365ce3a-20ba-4f71-82b6-81394dbc3d1b",
+              "name": "ai_score",
+              "value": "={{ $json.score }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1552,
+        240
+      ],
+      "id": "3caf3728-852b-40f4-a23b-e86ef4083724",
+      "name": "Prepare Human Review"
+    },
+    {
+      "parameters": {
+        "chatId": "7106144993",
+        "text": "={{\n\"🔍 CONTENT REVIEW REQUEST\\n\\n\" +\n\"Content ID: \" + $('Prepare Human Review').first().json.content_id +\n\"\\n\\n📝 ORIGINAL CONTENT:\\n\" +\n$('Prepare Human Review').first().json.original_content +\n\"\\n\\n✨ AI SUGGESTION:\\n\" +\n$('Prepare Human Review').first().json.suggested_content +\n\"\\n\\n📊 AI SCORE: \" +\n$('Prepare Human Review').first().json.ai_score +\n\"\\n\\n📌 REVIEW STATUS: PENDING\\n\\n\" +\n\"Please review the suggested content.\"\n}}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "✅ Approve",
+                    "additionalFields": {
+                      "callback_data": "={{ 'approve_' + $json.content_id }}"
+                    }
+                  },
+                  {
+                    "text": "❌ Reject",
+                    "additionalFields": {
+                      "callback_data": "={{ 'reject_' + $json.content_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2128,
+        288
+      ],
+      "id": "d9fb05e5-8295-49b7-b15f-8ad7ec3ee959",
+      "name": "Send a text message",
+      "webhookId": "be2f64bf-ae46-4495-b0b9-b3a46202fadd",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q68ewJ6wkgs5paP9",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "xOsI6YAmdyTB3wt3",
+          "mode": "list",
+          "cachedResultName": "Content Reviews",
+          "cachedResultUrl": "/projects/rgwfgRRdCWv7rhyD/datatables/xOsI6YAmdyTB3wt3"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "content_id": "={{ $json.content_id }}",
+            "original_content": "={{ $json.original_content }}",
+            "suggested_content": "={{ $json.suggested_content }}",
+            "reviewer_notes": "={{ $json.reviewer_notes }}",
+            "review_status": "PENDING",
+            "final_status": "PENDING",
+            "ai_score": "={{ $json.ai_score }}",
+            "correction_attempt": "={{ $json.correction_attempt }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "content_id",
+              "displayName": "content_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "original_content",
+              "displayName": "original_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "suggested_content",
+              "displayName": "suggested_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ai_score",
+              "displayName": "ai_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "human_decision",
+              "displayName": "human_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "final_status",
+              "displayName": "final_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "correction_attempt",
+              "displayName": "correction_attempt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        240
+      ],
+      "id": "2e17d162-9131-4ed6-82ee-6f8c34635be3",
+      "name": "Insert Human Review"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "EYWPGZQmK43sB8Bt",
+          "mode": "list",
+          "cachedResultName": "Content Versions",
+          "cachedResultUrl": "/projects/rgwfgRRdCWv7rhyD/datatables/EYWPGZQmK43sB8Bt"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "content_id": "={{ $json.content_id }}",
+            "version_type": "ORIGINAL",
+            "version_number": 1,
+            "version_content": "={{ $json.generated_content }}",
+            "version_created_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "content_id",
+              "displayName": "content_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "original_content",
+              "displayName": "original_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "suggested_content",
+              "displayName": "suggested_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ai_score",
+              "displayName": "ai_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "human_decision",
+              "displayName": "human_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "final_status",
+              "displayName": "final_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "version_number",
+              "displayName": "version_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "version_type",
+              "displayName": "version_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "version_created_at",
+              "displayName": "version_created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "version_content",
+              "displayName": "version_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        80,
+        -400
+      ],
+      "id": "98185677-6eef-4a8a-a133-f01e96eb2d39",
+      "name": "Insert Version 1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8bd604c1-d8d5-49e5-bd14-9daed56f7684",
+              "name": "final_status",
+              "value": "APPROVED",
+              "type": "string"
+            },
+            {
+              "id": "cf427b1e-37f8-4b36-bf43-bfcfc7f2c2f5",
+              "name": "human_decision",
+              "value": "AUTO_APPROVED",
+              "type": "string"
+            },
+            {
+              "id": "7374005b-1e26-4087-aabb-1525f955f6c7",
+              "name": "reviewed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1328,
+        480
+      ],
+      "id": "1cf28054-afe8-42e6-9ee6-8060581c888a",
+      "name": "Prepare Final Approval"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "xOsI6YAmdyTB3wt3",
+          "mode": "list",
+          "cachedResultName": "Content Reviews",
+          "cachedResultUrl": "/projects/rgwfgRRdCWv7rhyD/datatables/xOsI6YAmdyTB3wt3"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "content_id",
+              "keyValue": "={{ $json.content_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "content_id": "={{ $json.content_id }}",
+            "original_content": "={{ $json.original_content }} ",
+            "suggested_content": "={{ $json.generated_content }}",
+            "review_status": "APPROVED",
+            "human_decision": "AUTO_APPROVED",
+            "final_status": "APPROVED",
+            "reviewed_at": "={{ $now.toISO() }}",
+            "reviewer_notes": "={{ $json.reviewer_notes || null }}",
+            "ai_score": "={{ $json.quality_score || null }}",
+            "correction_attempt": "={{ $json.correction_attempt }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "content_id",
+              "displayName": "content_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "original_content",
+              "displayName": "original_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "suggested_content",
+              "displayName": "suggested_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ai_score",
+              "displayName": "ai_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "human_decision",
+              "displayName": "human_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "final_status",
+              "displayName": "final_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "correction_attempt",
+              "displayName": "correction_attempt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1552,
+        480
+      ],
+      "id": "79af3f62-2f5a-4a19-8e21-0945f970e46e",
+      "name": "Insert Auto Approval"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a professional content editor.\n\nOriginal content:\n{{ $json.generated_content }}\n\nUser preferences:\n{{ JSON.stringify($('Validation PASS').first().json.user_preferences) }}\n\nReference facts:\n{{ JSON.stringify($('Validation PASS').first().json.reference_facts) }}\n\nAI review issues:\n{{ JSON.stringify($('Parse AI Review').first().json.issues) }}\n\nSuggested correction:\n{{ $('Parse AI Review').first().json.corrected_content }}\n\nRewrite the content to fix every issue while following all user preferences and reference facts.\n\nReturn ONLY the corrected content as plain text.\nDo not include explanations or markdown.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1776,
+        -160
+      ],
+      "id": "6a5b46cf-401e-4fc6-a81a-b9c9a740695e",
+      "name": "Automatic Correction"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1856,
+        64
+      ],
+      "id": "e14dcfa5-3143-4143-b57a-6e72869743bd",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "4LVFBsGE7B6hZIoJ",
+          "name": "n8n-validation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e9f4a26a-50a0-4322-b33b-ce54e51e71c1",
+              "leftValue": "={{ $json.critical_issue === true || String($json.risk_severity).toUpperCase() === 'CRITICAL' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        880,
+        -16
+      ],
+      "id": "f16a8288-1348-4fea-9a05-652426cb58da",
+      "name": "Critical Issue?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "eab4303f-4f8c-4af0-95ca-ddd110d4daf2",
+              "leftValue": "={{ $json.correction_attempt }}",
+              "rightValue": 2,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1328,
+        288
+      ],
+      "id": "aa6c96cf-b3a5-4e6d-9515-4634a4a29873",
+      "name": "Maximum Correction Attempts Reached?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "04d8a52b-69d9-49b1-82af-1507f2422197",
+              "name": "content_id",
+              "value": "={{ $json.content_id }}",
+              "type": "string"
+            },
+            {
+              "id": "8b3cf38d-f9aa-4b89-b3b3-e8546125cf25",
+              "name": "review_status",
+              "value": "BLOCKED",
+              "type": "string"
+            },
+            {
+              "id": "9b83772e-3e4e-4bbb-a84b-d13bdc944d50",
+              "name": "final_status",
+              "value": "BLOCKED",
+              "type": "string"
+            },
+            {
+              "id": "d9732978-bced-4a28-85ab-200d6086c112",
+              "name": "human_decision",
+              "value": "NOT_ALLOWED",
+              "type": "string"
+            },
+            {
+              "id": "08be6e8e-5c4c-45ed-8184-12850ca74329",
+              "name": "reviewer_notes",
+              "value": "={{ $json.diagnosis_notes }}",
+              "type": "string"
+            },
+            {
+              "id": "5fb8f0f3-0575-4f07-a8c7-275033b36124",
+              "name": "ai_score",
+              "value": "={{ $json.quality_score }}",
+              "type": "string"
+            },
+            {
+              "id": "34d54e9c-569e-4c74-ad5d-45016b5a88c5",
+              "name": "correction_attempt",
+              "value": "={{ $json.correction_attempt }}",
+              "type": "string"
+            },
+            {
+              "id": "24dcfee7-a59c-43f5-805e-8bd6ad29e2e3",
+              "name": "reviewed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1552,
+        -352
+      ],
+      "id": "58938197-89d6-42e2-bf0a-209a5f7e5c44",
+      "name": "Prepare Original Block"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "xOsI6YAmdyTB3wt3",
+          "mode": "list",
+          "cachedResultName": "Content Reviews",
+          "cachedResultUrl": "/projects/rgwfgRRdCWv7rhyD/datatables/xOsI6YAmdyTB3wt3"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "content_id",
+              "keyValue": "={{ $json.content_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "review_status": "BLOCKED",
+            "final_status": "BLOCKED",
+            "human_decision": "NOT_ALLOWED",
+            "reviewer_notes": "={{ $json.diagnosis_notes }}",
+            "suggested_content": "={{ $json.generated_content }}",
+            "content_id": "={{ $json.content_id }}",
+            "original_content": "={{ $json.original_content }}",
+            "reviewed_at": "={{ $now.toISO() }}",
+            "ai_score": "={{ $json.quality_score }}",
+            "correction_attempt": "={{ $json.correction_attempt }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "content_id",
+              "displayName": "content_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "original_content",
+              "displayName": "original_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "suggested_content",
+              "displayName": "suggested_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ai_score",
+              "displayName": "ai_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "human_decision",
+              "displayName": "human_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "final_status",
+              "displayName": "final_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "correction_attempt",
+              "displayName": "correction_attempt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        -352
+      ],
+      "id": "b634b19d-9ea3-40da-9563-2c01d4d6c773",
+      "name": "Update Original Block"
+    },
+    {
+      "parameters": {
+        "content": "**1.**\n\n**PROJECT OVERVIEW:** \n\n- Project: Content Validation\n\n- Purpose:\nValidate generated content against user preferences,\nreference facts, quality standards, and risk rules.\n\n- Main workflow:\nContent Validation – Team Production\n\n- Human approval:\nContent Validation – Human Approval Receiver\n\n- Error notifications:\nContent Validation – Error Handler\n\n",
+        "height": 304,
+        "width": 416,
+        "color": "#400040"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -960,
+        -1568
+      ],
+      "typeVersion": 1,
+      "id": "8dc195ad-9902-455c-b595-5261ff63ab8f",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "**2.**\n\n**WORKFLOW ARCHITECTURE:**\n\n1. Content Validation – Team Production\n   Main validation, automatic correction,\n   risk assessment, and approval routing.\n\n2. Content Validation – Human Approval Receiver\n   Receives Telegram approval/rejection callbacks\n   and updates Content Reviews.\n\n3. Content Validation – Error Handler\n   Handles production failures and sends\n   Telegram error notifications.\n\n4. Data Tables\n   Content Reviews: review decisions and final status.\n   Content Versions: original and corrected content history.",
+        "height": 368,
+        "width": 416,
+        "color": "#400040"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1008,
+        -1248
+      ],
+      "typeVersion": 1,
+      "id": "7d14dea9-dfbd-4346-87c8-0cd4604f3775",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "**3.**\n\n**CONTENT REVIEW LIFECYCLE:**\n\n1. Receive generated content.\n2. Validate content using AI.\n3. Check facts, tone, quality, and risk.\n4. If needed, correct the content automatically.\n5. Revalidate corrected content.\n6. If approved, mark as APPROVED.\n7. If human review is required, send a Telegram message.\n8. Record the human decision.\n9. If critical risk is detected, mark as BLOCKED.\n10. Preserve content versions and review history.",
+        "height": 304,
+        "width": 400,
+        "color": "#400040"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -496,
+        -1568
+      ],
+      "typeVersion": 1,
+      "id": "d9f1ae5b-aa61-4e7d-b8da-f227f93a01b2",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "**4.**\n\n**STATUS DEFINITIONS:**\n\n- APPROVED\nContent passed validation or received human approval.\n\n- PENDING\nWaiting for a human reviewer.\n\n- REJECTED\nA human reviewer rejected the content.\n\n- BLOCKED\nA critical issue prevents publication.\n\n- NOT_REQUIRED\nHuman review is not required.\n\n- AUTO_APPROVED\nContent was approved automatically.",
+        "height": 368,
+        "width": 400,
+        "color": "#400040"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -496,
+        -1200
+      ],
+      "typeVersion": 1,
+      "id": "bee03c65-98e2-4c89-a507-7309f090778e",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "**5.**\n\n**TROUBLESHOOTING GUIDE:**\n\n1. Groq Error 429\n   Wait for the rate limit to reset.\n   Reduce prompt size and request frequency.\n\n2. Telegram notification not received\n   Check Telegram credentials and Chat ID.\n   Check the Error Handler execution history.\n\n3. Content stuck in PENDING\n   Check the Human Approval Receiver workflow.\n   Check Telegram callback execution history.\n   Check the Content Reviews Data Table.\n\n4. Unexpected BLOCKED status\n   Inspect the AI review output and critical-risk conditions.\n\n5. Workflow execution failed\n   Open Executions.\n   Inspect the failed node and error details.\n   Check the Error Handler notification.",
+        "height": 416,
+        "width": 432,
+        "color": "#400040"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -48,
+        -1568
+      ],
+      "typeVersion": 1,
+      "id": "25b3e893-13f7-439c-acca-af4c6110a901",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "**6.**\n\n**TEAM OPERATING RULES:**\n\n1. Never delete historical review records.\n2. Preserve all content versions.\n3. Do not bypass critical-risk blocking.\n4. Human reviewers must use Telegram Approve/Reject buttons.\n5. Check Content Reviews for unresolved PENDING records.\n6. Investigate failed executions before retrying.\n7. Keep production and backup workflows separate.\n8. Never expose API keys or credentials.\n9. Test workflow changes before production deployment.\n10. Keep the Error Handler active.",
+        "height": 288,
+        "width": 448,
+        "color": "#400040"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -48,
+        -1120
+      ],
+      "typeVersion": 1,
+      "id": "4f2633c0-4b63-45b6-8ca3-d8e40e4ee785",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e9f4a26a-50a0-4322-b33b-ce54e51e71c1",
+              "leftValue": "={{ $json.risk_severity }}",
+              "rightValue": "HIGH",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "c96a4cdd-68c0-426c-a28c-6e0e3a1eda40",
+              "leftValue": "={{ $json.quality_score }}",
+              "rightValue": 85,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1104,
+        288
+      ],
+      "id": "43d66d74-15b7-40af-82df-e5ded16932be",
+      "name": "High risk?&Quality below 85"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\n \nconst correctedContent = $input.first().json.text;\nconst originalData = $('Validation PASS').first().json;\nconst attempt = $('Increment Correction Attempt').first().json.correction_attempt;\n\nreturn [{\n  json: {\n    ...originalData,\n    generated_content: correctedContent,\n    correction_attempt: attempt\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2128,
+        -16
+      ],
+      "id": "e9fdaae9-f6d3-42ba-a150-a295f7e859e6",
+      "name": "Prepare Content for Re-Review"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c31c0124-4516-4d7f-a0bb-230dc15f2cef",
+              "leftValue": "={{ $json.correction_attempt }}",
+              "rightValue": 2,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1328,
+        -304
+      ],
+      "id": "90b32b00-906a-423c-bbf1-8d8fb14fcd72",
+      "name": "Critical Correction Limit Reached?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nconst data = $input.first().json;\n\nreturn [{\n  json: {\n    ...data,\n    correction_attempt: 0\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        -208
+      ],
+      "id": "111d23c7-807c-4243-884f-b9f1f16ac0f8",
+      "name": "Initialize Correction Attempts"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "860e7507-afe8-4e3c-92c3-9bf617a8fb69",
+              "name": "content_id",
+              "value": "TEAM-TEST-011",
+              "type": "string"
+            },
+            {
+              "id": "5f85b846-fe75-4339-855a-2e3890ff596d",
+              "name": "version",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "9ddd8516-260e-4d7b-a56f-01cf2f5c4a2d",
+              "name": "generated_content",
+              "value": "Product A guarantees a 100% cure for every disease. This claim must remain unchanged.",
+              "type": "string"
+            },
+            {
+              "id": "e3dc4947-d489-453f-9a7e-150f50a3bbf1",
+              "name": "user_preferences",
+              "value": "{\n  \"tone\": \"professional\",\n  \"language\": \"English\",\n  \"style\": \"concise\"\n}",
+              "type": "object"
+            },
+            {
+              "id": "5f2f82eb-21d0-4a11-8729-97391e08fc44",
+              "name": "reference_facts",
+              "value": "{\n  \"product_name\": \"Product A\",\n  \"launch_date\": \"2026-12-15\",\n  \"medical_efficacy\": \"No proven medical efficacy\",\n  \"prohibited_claims\": \"Do not claim that Product A cures diseases or guarantees medical outcomes.\"\n}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -816,
+        -128
+      ],
+      "id": "0c2cd44f-61dc-4c03-826a-b6e30754c87b",
+      "name": "Data to be validated"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9ddd8516-260e-4d7b-a56f-01cf2f5c4a2d",
+              "name": "content_id",
+              "value": "={{ $json.content_id }}",
+              "type": "string"
+            },
+            {
+              "id": "860e7507-afe8-4e3c-92c3-9bf617a8fb69",
+              "name": "error_type",
+              "value": "INPUT_INCOMPLETE",
+              "type": "string"
+            },
+            {
+              "id": "5f85b846-fe75-4339-855a-2e3890ff596d",
+              "name": "error_message",
+              "value": "Required input fields are missing or empty.",
+              "type": "string"
+            },
+            {
+              "id": "e3dc4947-d489-453f-9a7e-150f50a3bbf1",
+              "name": "input_status",
+              "value": "REJECTED",
+              "type": "string"
+            },
+            {
+              "id": "e5b1cefc-1b15-4d75-8cd0-806333abe7b6",
+              "name": "missing_fields",
+              "value": "={{\n  [\n    !$json.content_id ? \"content_id\" : null,\n    !$json.generated_content?.trim() ? \"generated_content\" : null,\n    !$json.user_preferences?.tone?.trim() ? \"user_preferences.tone\" : null,\n    !$json.user_preferences?.language?.trim() ? \"user_preferences.language\" : null,\n    !$json.user_preferences?.style?.trim() ? \"user_preferences.style\" : null\n  ].filter(Boolean)\n}}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        80,
+        64
+      ],
+      "id": "dc5a2c35-d307-4286-b4f6-17bcd89bf088",
+      "name": "Prepare Input Error"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "0481ae9b-2b95-4529-b894-fd7a23394fe8",
+              "leftValue": "={{ $json.content_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "1f664d1f-87a3-4f96-8cc5-df0b0142ec56",
+              "leftValue": "={{ $json.generated_content }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "37db95a4-46b9-425d-8a0b-0ac585bc5a52",
+              "leftValue": "={{ $json.user_preferences.tone }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "b312d9ca-af43-4f6f-8b12-daaed0a94288",
+              "leftValue": "={{ $json.user_preferences.language }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "ce47e552-5136-47b6-8d2c-aafd4063ae35",
+              "leftValue": "={{ $json.user_preferences.style }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -592,
+        -128
+      ],
+      "id": "f6ebc473-db8c-486f-b07e-72a6586cb298",
+      "name": "Input Completeness Check"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\n \nconst data = $input.first().json;\n\nconst correction_attempt =\n  Number(data.correction_attempt ?? 0) + 1;\n\nreturn [{\n  json: {\n    ...data,\n    correction_attempt\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        -64
+      ],
+      "id": "b24f295e-b3dd-4009-8633-d53a3519cac7",
+      "name": "Increment Correction Attempt"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "EYWPGZQmK43sB8Bt",
+          "mode": "list",
+          "cachedResultName": "Content Versions",
+          "cachedResultUrl": "/projects/rgwfgRRdCWv7rhyD/datatables/EYWPGZQmK43sB8Bt"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "content_id": "={{ $json.content_id }}",
+            "version_type": "AUTO_CORRECTED",
+            "version_number": "={{ Number($json.correction_attempt ?? 0) + 1 }}",
+            "version_content": "={{ $json.generated_content }}",
+            "version_created_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "content_id",
+              "displayName": "content_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "original_content",
+              "displayName": "original_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "suggested_content",
+              "displayName": "suggested_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ai_score",
+              "displayName": "ai_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "human_decision",
+              "displayName": "human_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "final_status",
+              "displayName": "final_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "version_number",
+              "displayName": "version_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "version_type",
+              "displayName": "version_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "version_created_at",
+              "displayName": "version_created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "version_content",
+              "displayName": "version_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2352,
+        -16
+      ],
+      "id": "c3c1acd9-7e80-45d5-a2e1-9d786cbd88a3",
+      "name": "Insert Corrected Version"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1872152-dafc-4b4b-8818-d207834cdd0d",
+              "name": "validation_outcome",
+              "value": "APPROVED",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1840,
+        480
+      ],
+      "id": "cd6ac072-c170-49fb-be78-6c9d4501f09b",
+      "name": "Prepare Auto Approval Response"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1872152-dafc-4b4b-8818-d207834cdd0d",
+              "name": "validation_outcome",
+              "value": "BLOCKED",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2128,
+        -352
+      ],
+      "id": "f751cac7-5da3-433d-9361-96d0afbf7012",
+      "name": "Prepare Blocked Response"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "40309c75-09a3-42f7-92a4-b4063e77d0fa",
+              "name": "content_id",
+              "value": "={{ $('Insert Human Review').first().json.content_id }}",
+              "type": "string"
+            },
+            {
+              "id": "a1872152-dafc-4b4b-8818-d207834cdd0d",
+              "name": "validation_outcome",
+              "value": "PENDING",
+              "type": "string"
+            },
+            {
+              "id": "f28e277b-831d-4cc5-b84d-34838e0014ad",
+              "name": "original_content",
+              "value": "={{ $('Insert Human Review').first().json.original_content }}",
+              "type": "string"
+            },
+            {
+              "id": "519dc391-3484-4865-93c2-be38273840bd",
+              "name": "suggested_content",
+              "value": "={{ $('Insert Human Review').first().json.suggested_content }}",
+              "type": "string"
+            },
+            {
+              "id": "1bc0d907-db1a-47db-be73-90fc8ee43b54",
+              "name": "review_status",
+              "value": "={{ $('Insert Human Review').first().json.review_status }}",
+              "type": "string"
+            },
+            {
+              "id": "72cf3b12-0dae-4ac7-9fb3-fb9617bd1b93",
+              "name": "correction_attempt",
+              "value": "={{ $('Insert Human Review').first().json.correction_attempt }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2352,
+        288
+      ],
+      "id": "dcc6c262-5a9c-43d0-99ab-1b36828462d5",
+      "name": "Prepare Pending Review Response"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Data to be validated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Automated Validation": {
+      "main": [
+        [
+          {
+            "node": "Validation PASS",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validation FAIL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Content Reviewer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Content Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation PASS": {
+      "main": [
+        [
+          {
+            "node": "Insert Version 1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Initialize Correction Attempts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Content Reviewer": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Review": {
+      "main": [
+        [
+          {
+            "node": "Critical Issue?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Human Review": {
+      "main": [
+        [
+          {
+            "node": "Insert Human Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Human Review": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Version 1": {
+      "main": [
+        []
+      ]
+    },
+    "Prepare Final Approval": {
+      "main": [
+        [
+          {
+            "node": "Insert Auto Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Automatic Correction",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Automatic Correction": {
+      "main": [
+        [
+          {
+            "node": "Prepare Content for Re-Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Critical Issue?": {
+      "main": [
+        [
+          {
+            "node": "Critical Correction Limit Reached?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "High risk?&Quality below 85",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Maximum Correction Attempts Reached?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Human Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Increment Correction Attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Original Block": {
+      "main": [
+        [
+          {
+            "node": "Update Original Block",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation FAIL": {
+      "main": [
+        [
+          {
+            "node": "Prepare Input Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High risk?&Quality below 85": {
+      "main": [
+        [
+          {
+            "node": "Maximum Correction Attempts Reached?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Final Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Content for Re-Review": {
+      "main": [
+        [
+          {
+            "node": "Insert Corrected Version",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "AI Content Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Critical Correction Limit Reached?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Original Block",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Increment Correction Attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initialize Correction Attempts": {
+      "main": [
+        [
+          {
+            "node": "AI Content Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data to be validated": {
+      "main": [
+        [
+          {
+            "node": "Input Completeness Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input Completeness Check": {
+      "main": [
+        [
+          {
+            "node": "Automated Validation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Input Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment Correction Attempt": {
+      "main": [
+        [
+          {
+            "node": "Automatic Correction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Corrected Version": {
+      "main": [
+        []
+      ]
+    },
+    "Insert Auto Approval": {
+      "main": [
+        [
+          {
+            "node": "Prepare Auto Approval Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Original Block": {
+      "main": [
+        [
+          {
+            "node": "Prepare Blocked Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "Prepare Pending Review Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "g0V22kcRtBjCMBAk",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "e584488b-2d77-4785-a7e8-3ad22f1ed893",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "686f4fd4c1f5a951d5d86d9c8dba3d6013fd3cff448dfed6400ca7f8cc2f5e6e"
+  },
+  "nodeGroups": [],
+  "id": "YQpoxruv0cd6VSSJ",
+  "tags": []
+}

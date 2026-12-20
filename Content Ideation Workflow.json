@@ -1,0 +1,521 @@
+{
+  "name": "Content Ideation Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -416,
+        -224
+      ],
+      "id": "85a27120-a6e2-4d6f-b119-091d46b2d37d",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\nYou are an expert Content Strategist and Campaign Ideation Specialist.\n\nYour task is to generate campaign ideas by combining the user's expertise, knowledge, target audience, and brand goals with the supplied filtered trends.\n\nINPUT DATA:\n{{ JSON.stringify($json) }}\n\nINSTRUCTIONS:\n\n1. Generate 3 distinct campaign ideas.\n2. Each idea must connect at least one supplied trend to the user's expertise.\n3. Make every idea relevant to the target audience and brand goals.\n4. Avoid repeating campaign concepts that are substantially similar to one another.\n5. Use only the supplied trend information and references. Never invent sources, URLs, statistics, or facts.\n6. Preserve uncertainty information from the supplied trends.\n7. If a trend has uncertain information, clearly indicate this in the idea.\n8. Distinguish between idea_type and suggested_format:\n   - idea_type: Educational, Advertising, News, Thought Leadership, or How-to.\n   - suggested_format: Carousel, Video, Blog Post, Text Post, or Infographic.\n9. Provide a meaningful rationale explaining why the idea is valuable.\n10. Every idea must have review_status set to PENDING.\n\nOUTPUT REQUIREMENTS:\n\nReturn valid JSON only. Do not use Markdown fences or additional explanations.\n\nUse this structure:\n\n{\n  \"ideas\": [\n    {\n      \"idea_id\": \"IDEA-001\",\n      \"campaign_title\": \"\",\n      \"idea_type\": \"\",\n      \"campaign_concept\": \"\",\n      \"target_audience\": [],\n      \"trend_connection\": \"\",\n      \"expertise_connection\": \"\",\n      \"rationale\": \"\",\n      \"references\": [\n        {\n          \"trend_id\": \"\",\n          \"source_name\": \"\",\n          \"source_url\": \"\",\n          \"uncertainty_level\": \"\",\n          \"uncertainty_notes\": \"\"\n        }\n      ],\n      \"suggested_format\": \"\",\n      \"review_status\": \"PENDING\",\n      \"reviewer_notes\": null,\n      \"revised_idea\": null\n    }\n  ]\n}\n\nEnsure the output is valid JSON and contains exactly 3 ideas.\n",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        32,
+        -224
+      ],
+      "id": "a7bd53be-3f2e-4fa2-ada3-f69e78e1f276",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatNvidia",
+      "typeVersion": 1,
+      "position": [
+        104,
+        8
+      ],
+      "id": "a6c6a8c2-6c74-4324-bee7-51a160e7426a",
+      "name": "NVIDIA Nemotron Chat Model",
+      "credentials": {
+        "nvidiaApi": {
+          "id": "C25qWyB22ApstfHA",
+          "name": "NVIDIA Nemotron account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst rawOutput = $input.first().json.text;\n\nlet parsed;\n\ntry {\n  const cleanedOutput = rawOutput\n    .replace(/```json/gi, \"\")\n    .replace(/```/g, \"\")\n    .trim();\n\n  parsed = JSON.parse(cleanedOutput);\n} catch (error) {\n  return [{\n    json: {\n      validation_status: \"FAILED\",\n      error: \"AI output is not valid JSON.\",\n      details: error.message,\n      raw_output: rawOutput\n    }\n  }];\n}\n\nconst ideas = parsed.ideas;\n\nif (!Array.isArray(ideas)) {\n  return [{\n    json: {\n      validation_status: \"FAILED\",\n      error: \"Missing or invalid ideas array.\"\n    }\n  }];\n}\n\n// Generate a unique ID for this workflow execution.\nconst executionId = String($execution.id ?? \"\");\n\nif (!executionId) {\n  throw new Error(\"Cannot generate unique idea IDs: execution ID is missing.\");\n}\n\nconst input = $(\"Edit Fields\").first().json;\nconst trends = input.filtered_trends || [];\n\nconst trendMap = new Map(\n  trends.map(trend => [trend.trend_id, trend])\n);\n\nconst allowedTypes = [\n  \"Educational\",\n  \"Advertising\",\n  \"News\",\n  \"Thought Leadership\",\n  \"How-to\"\n];\n\nconst allowedFormats = [\n  \"Carousel\",\n  \"Video\",\n  \"Blog Post\",\n  \"Text Post\",\n  \"Infographic\"\n];\n\nreturn ideas.map((idea, index) => {\n  const errors = [];\n\n  if (!idea.campaign_title) errors.push(\"Missing campaign_title.\");\n  if (!idea.campaign_concept) errors.push(\"Missing campaign_concept.\");\n  if (!idea.rationale) errors.push(\"Missing rationale.\");\n\n  if (!Array.isArray(idea.target_audience) ||\n      idea.target_audience.length === 0) {\n    errors.push(\"Missing target audience.\");\n  }\n\n  if (!allowedTypes.includes(idea.idea_type)) {\n    errors.push(\"Invalid idea_type.\");\n  }\n\n  const suggestedFormat = String(idea.suggested_format ?? \"\").trim();\n\nif (!allowedFormats.includes(suggestedFormat)) {\n  errors.push(`Invalid suggested_format: ${suggestedFormat}`);\n}\n\n  if (!Array.isArray(idea.references) ||\n      idea.references.length === 0) {\n    errors.push(\"Missing references.\");\n  } else {\n    for (const ref of idea.references) {\n      const sourceTrend = trendMap.get(ref.trend_id);\n\n      if (!sourceTrend) {\n        errors.push(`Unknown trend reference: ${ref.trend_id}`);\n      } else if (ref.source_url !== sourceTrend.source_url) {\n        errors.push(`Unverified source URL for ${ref.trend_id}`);\n      }\n    }\n  }\n\n  if (idea.review_status !== \"PENDING\") {\n    errors.push(\"Idea must remain PENDING for human review.\");\n  }\n\n  // Override the AI-generated ID with a unique execution-based ID.\n  const uniqueIdeaId =\n    `IDEA-${executionId}-${String(index + 1).padStart(3, \"0\")}`;\n\n  return {\n    json: {\n      ...idea,\n      idea_id: uniqueIdeaId,\n      validation_status: errors.length === 0 ? \"PASS\" : \"FAIL\",\n      validation_errors: errors,\n      idea_number: index + 1,\n   \n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        -224
+      ],
+      "id": "fe9755f3-8be4-476b-b00d-55d5872c10e5",
+      "name": "Parse and Validate Idea Cards"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "\n{\n  \"user_profile\": {\n    \"expertise_areas\": [\n      \"Digital marketing\",\n      \"Content strategy\",\n      \"Artificial intelligence\"\n    ],\n    \"knowledge_and_experience\": [\n      \"Developing content strategies\",\n      \"Using AI tools for marketing\",\n      \"Social media campaign planning\"\n    ],\n    \"target_audience\": [\n      \"Small business owners\",\n      \"Marketing professionals\"\n    ],\n    \"brand_goals\": [\n      \"Build brand awareness\",\n      \"Educate the audience\",\n      \"Generate qualified leads\"\n    ]\n  },\n  \"filtered_trends\": [\n    {\n      \"trend_id\": \"TREND-001\",\n      \"title\": \"AI-powered content creation\",\n      \"summary\": \"Growing interest in using AI tools to support content production.\",\n      \"source_name\": \"Example News Source\",\n      \"source_url\": \"https://example.com/trend-001\",\n      \"published_at\": \"2026-12-15\",\n      \"relevance_score\": 92,\n      \"relevance_rationale\": \"Strong connection to digital marketing and AI expertise.\",\n      \"uncertainty\": {\n        \"level\": \"LOW\",\n        \"notes\": \"Sample trend; source verification is still required.\"\n      }\n    },\n    {\n      \"trend_id\": \"TREND-002\",\n      \"title\": \"Authentic brand communication\",\n      \"summary\": \"Increased discussion around human-centered brand communication.\",\n      \"source_name\": \"Example Marketing Source\",\n      \"source_url\": \"https://example.com/trend-002\",\n      \"published_at\": \"2026-12-14\",\n      \"relevance_score\": 85,\n      \"relevance_rationale\": \"Relevant to content strategy and audience engagement.\",\n      \"uncertainty\": {\n        \"level\": \"MEDIUM\",\n        \"notes\": \"The scale of audience interest needs further verification.\"\n      }\n    }\n  ]\n}\n\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -192,
+        -224
+      ],
+      "id": "6b09808c-2df2-43f7-a9b1-107d7a9d9824",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b083b413-4e6b-43bd-8913-b71e1ddee3b3",
+              "leftValue": "={{ $json.validation_status }}",
+              "rightValue": "PASS",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        608,
+        -224
+      ],
+      "id": "e9ecf01d-9c8d-4f06-890b-bebcdf97b58b",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "7106144993",
+        "text": "=\n{{\n(() => {\n  const targetAudience = typeof $json.target_audience === \"string\"\n    ? JSON.parse($json.target_audience)\n    : ($json.target_audience ?? []);\n\n  const references = typeof $json.references === \"string\"\n    ? JSON.parse($json.references)\n    : ($json.references ?? []);\n\n  return `📋 CAMPAIGN IDEA REVIEW\n\n🆔 ${$json.idea_id}\n📌 ${$json.campaign_title}\n\nType: ${$json.idea_type}\nFormat: ${$json.suggested_format}\n\n🎯 Target Audience:\n${targetAudience.join(\", \")}\n\n💡 Concept:\n${$json.campaign_concept}\n\n🔗 Trend Connection:\n${$json.trend_connection}\n\n🧠 Expertise Connection:\n${$json.expertise_connection}\n\n📝 Rationale:\n${$json.rationale}\n\n📚 References:\n${references.map(r =>\n  `${r.source_name}: ${r.source_url}\nUncertainty: ${r.uncertainty_level} — ${r.uncertainty_notes}`\n).join(\"\\n\\n\")}\n\nStatus: PENDING`;\n})()\n}}\n",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Approve",
+                    "additionalFields": {
+                      "callback_data": "=ideation_approve_{{ $json.idea_id }}"
+                    }
+                  },
+                  {
+                    "text": "Revise",
+                    "additionalFields": {
+                      "callback_data": "=ideation_revise_{{ $json.idea_id }}"
+                    }
+                  },
+                  {
+                    "text": "Reject",
+                    "additionalFields": {
+                      "callback_data": "=ideation_reject_{{ $json.idea_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        -320
+      ],
+      "id": "cd39edf1-37fa-46dc-9a5f-3bb13713fa63",
+      "name": "Send a text message",
+      "webhookId": "b700169a-79f5-4973-846b-e97bc04ba726",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q68ewJ6wkgs5paP9",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "i8RqLN86CmcIfkzG",
+          "mode": "list",
+          "cachedResultName": "Campaign Ideas",
+          "cachedResultUrl": "/projects/rgwfgRRdCWv7rhyD/datatables/i8RqLN86CmcIfkzG"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "idea_id": "={{ $json.idea_id }}",
+            "campaign_title": "={{ $json.campaign_title }}",
+            "idea_type": "={{ $json.idea_type }}",
+            "campaign_concept": "={{ $json.campaign_concept }}",
+            "target_audience": "={{ JSON.stringify($json.target_audience) }}",
+            "trend_connection": "={{ $json.trend_connection }}",
+            "expertise_connection": "={{ $json.expertise_connection }}",
+            "rationale": "={{ $json.rationale }}",
+            "references": "={{ JSON.stringify($json.references) }}",
+            "suggested_format": "={{ $json.suggested_format }}",
+            "review_status": "={{ $json.review_status }}",
+            "reviewer_notes": "={{ $json.reviewer_notes ?? null }}",
+            "revised_idea": "={{ $json.revised_idea ?? null }}",
+            "reviewed_at": "={{ $json.reviewed_at ?? null }}",
+            "original_campaign_concept": "={{ $json.campaign_concept }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "idea_id",
+              "displayName": "idea_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "campaign_title",
+              "displayName": "campaign_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "idea_type",
+              "displayName": "idea_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "campaign_concept",
+              "displayName": "campaign_concept",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "target_audience",
+              "displayName": "target_audience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "trend_connection",
+              "displayName": "trend_connection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "expertise_connection",
+              "displayName": "expertise_connection",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "rationale",
+              "displayName": "rationale",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "references",
+              "displayName": "references",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "suggested_format",
+              "displayName": "suggested_format",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_notes",
+              "displayName": "reviewer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "revised_idea",
+              "displayName": "revised_idea",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "original_campaign_concept",
+              "displayName": "original_campaign_concept",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1056,
+        -320
+      ],
+      "id": "e6e1332f-a507-4a35-b86f-3466709cf7a1",
+      "name": "Insert Campaign Ideas"
+    },
+    {
+      "parameters": {
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "value": "i8RqLN86CmcIfkzG",
+          "mode": "list",
+          "cachedResultName": "Campaign Ideas",
+          "cachedResultUrl": "/projects/rgwfgRRdCWv7rhyD/datatables/i8RqLN86CmcIfkzG"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "idea_id",
+              "keyValue": "={{ $json.idea_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        832,
+        -320
+      ],
+      "id": "7840c3b6-e75e-4277-9843-18f733f603df",
+      "name": "Check Campaign Idea Exists"
+    },
+    {
+      "parameters": {
+        "chatId": "7106144993",
+        "text": "=⚠️ **Content Ideation Validation Failed**\n\nThe generated campaign ideas did not pass validation.\n\n**Validation Errors:**\n{{ JSON.stringify($json.validation_errors, null, 2) }}\n\nNo ideas were saved or sent for human review. Please check the input data and validation errors, then try again.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        832,
+        -128
+      ],
+      "id": "afcf1785-9854-471e-b37f-d67100b7754e",
+      "name": "Notify Validation Failure",
+      "webhookId": "b700169a-79f5-4973-846b-e97bc04ba726",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q68ewJ6wkgs5paP9",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NVIDIA Nemotron Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Parse and Validate Idea Cards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse and Validate Idea Cards": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Check Campaign Idea Exists",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Validation Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Campaign Ideas": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Campaign Idea Exists": {
+      "main": [
+        [
+          {
+            "node": "Insert Campaign Ideas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0e78ab44-9a94-45ba-920f-c14f9bced309",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "686f4fd4c1f5a951d5d86d9c8dba3d6013fd3cff448dfed6400ca7f8cc2f5e6e"
+  },
+  "nodeGroups": [],
+  "id": "pDpnZmKvCoKYZ04i",
+  "tags": []
+}

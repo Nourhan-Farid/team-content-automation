@@ -1,0 +1,65 @@
+{
+  "name": "Content Validation – Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "02a3cb19-3bf3-4ed3-8481-aa81f526d5c6",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "chatId": "7106144993",
+        "text": "={{   '🚨 WORKFLOW FAILURE\\n' +   'Workflow: ' + ($json.workflow?.name || 'Unknown') + '\\n' +   'Execution ID: ' + ($json.execution?.id || 'Unknown') + '\\n' +   'Error: ' + ($json.execution?.error?.message || 'Check n8n execution details.') }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "2b98372f-64ec-4082-be99-edba2289b383",
+      "name": "Send a text message",
+      "webhookId": "6644cd7a-dd60-4848-9aba-4b255a143ee4",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q68ewJ6wkgs5paP9",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "62fec792-aca4-40a4-845c-7f977d8246bd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "686f4fd4c1f5a951d5d86d9c8dba3d6013fd3cff448dfed6400ca7f8cc2f5e6e"
+  },
+  "nodeGroups": [],
+  "id": "g0V22kcRtBjCMBAk",
+  "tags": []
+}
